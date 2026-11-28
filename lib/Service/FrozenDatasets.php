@@ -58,6 +58,57 @@ class FrozenDatasets {
 		return array_values(array_unique($paths));
 	}
 
+	/**
+	 * Every frozen item on this node's home storages, as [uid, storage-relative path] - for
+	 * FrozenFlags, which marks them immutable on disk (rsync/scp/sftp write as the web server).
+	 *
+	 * @return array<int, array{0: string, 1: string}>
+	 */
+	public function allOnHomeStorages(): array {
+		$out = [];
+		$qb = $this->db->getQueryBuilder();
+		$qb->select('st.id', 'fc.path', 's.attributes')
+			->from('share', 's')
+			->innerJoin('s', 'filecache', 'fc', $qb->expr()->eq('fc.fileid', 's.file_source'))
+			->innerJoin('fc', 'storages', 'st', $qb->expr()->eq('st.numeric_id', 'fc.storage'))
+			->where($qb->expr()->eq('s.share_type', $qb->createNamedParameter(IShare::TYPE_LINK)))
+			->andWhere($qb->expr()->like('s.attributes', $qb->createNamedParameter('%catalog_listed%')));
+		$res = $qb->executeQuery();
+		while ($row = $res->fetch()) {
+			if (CatalogService::attrListed((string)$row['attributes'])) {
+				$out[] = [(string)$row['id'], (string)$row['path']];
+			}
+		}
+		$res->closeCursor();
+		try {
+			$qb = $this->db->getQueryBuilder();
+			$qb->select('st.id', 'fc.path')
+				->from('meta_data_docKeys', 'dk')
+				->innerJoin('dk', 'meta_data_keys', 'k', $qb->expr()->eq('k.id', 'dk.keyid'))
+				->innerJoin('dk', 'systemtag', 't', $qb->expr()->eq('t.id', 'dk.tagid'))
+				->innerJoin('dk', 'filecache', 'fc', $qb->expr()->eq('fc.fileid', 'dk.fileid'))
+				->innerJoin('fc', 'storages', 'st', $qb->expr()->eq('st.numeric_id', 'fc.storage'))
+				->where($qb->expr()->eq('t.name', $qb->createNamedParameter('DataCite')))
+				->andWhere($qb->expr()->eq('k.name', $qb->createNamedParameter('doi')))
+				->andWhere($qb->expr()->neq('dk.value', $qb->createNamedParameter('')));
+			$res = $qb->executeQuery();
+			while ($row = $res->fetch()) {
+				$out[] = [(string)$row['id'], (string)$row['path']];
+			}
+			$res->closeCursor();
+		} catch (\Throwable $e) {
+			// meta_data not installed: no DOIs here
+		}
+		$items = [];
+		foreach ($out as [$storage, $path]) {
+			// home storages only ("home::<uid>"); the path must be inside the user's files
+			if (str_starts_with($storage, 'home::') && ($path === 'files' || str_starts_with($path, 'files/'))) {
+				$items[$storage . "\0" . $path] = [substr($storage, 6), $path];
+			}
+		}
+		return array_values($items);
+	}
+
 	/** Whether the item has a DOI in its DataCite record. */
 	public function hasDoi(int $fileId): bool {
 		return $this->doiRows('fc.fileid', $fileId, 'fc.fileid') !== [];
