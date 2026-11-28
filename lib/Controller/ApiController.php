@@ -33,7 +33,6 @@ class ApiController extends OCSController {
 		private IURLGenerator $urlGenerator,
 		private CatalogService $catalogService,
 		private \OCA\FilesPicoCMS\Service\FrozenDatasets $frozenDatasets,
-		private \OCA\FilesPicoCMS\Service\FrozenFlags $frozenFlags,
 	) {
 		parent::__construct($appName, $request);
 	}
@@ -89,11 +88,6 @@ class ApiController extends OCSController {
 		$share->setAttributes($attrs);
 		$this->shareManager->updateShare($share);
 		$this->catalogService->invalidateCache();
-		// listed = frozen: immutable on disk at once (not only at the next FrozenFlagsJob)
-		try {
-			$this->frozenFlags->sync();
-		} catch (\Throwable) {
-		}
 
 		return new DataResponse([
 			'status' => 'ok',
