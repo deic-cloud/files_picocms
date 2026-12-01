@@ -1,0 +1,5 @@
+# Example: /etc/cron.d/frozen_flags (needs a final newline - cron ignores the last line otherwise)
+SHELL=/bin/sh
+PATH=/sbin:/bin:/usr/sbin:/usr/bin:/usr/local/sbin:/usr/local/bin
+*/5	*	*	*	*	root	/usr/local/sbin/frozen_flags.sh
+40	3	*	*	*	root	/usr/local/sbin/frozen_flags.sh --full

@@ -188,6 +188,28 @@ A published dataset is frozen - read-only for everyone, its owner included:
 
 Enforcement is a storage wrapper on users' home storages (core's `DirPermissionsMask`, over the set of frozen paths, looked up once per request in `Service/FrozenDatasets.php`). Every write path ends at the owner's storage - web, WebDAV, sync clients, batch jobs, collaborators on other nodes - so all are covered; permissions show as read-only in Files and the clients. A folder containing a frozen item cannot be deleted or moved to another folder (WebDAV requires delete permission on the source of a move), but it can be renamed in place: the data does not change, the public link keeps working and the item stays frozen. Registered at priority 0, outside the trash bin (1), so a delete is refused before it becomes a move to the trash. Metadata lives in the database and stays editable. Core refuses to share a frozen item with edit rights; an editable share made before listing loses its write access while listed.
 
+### Frozen datasets on disk (`extra/frozen_flags.sh`)
+
+The read-only rule above holds for everything that goes through Nextcloud. Whatever writes on the disk
+past Nextcloud as the web server's user - e.g. rsync, scp and sftp with files_sharding's SSH access - is
+not stopped by it. For that, the file system makes frozen datasets immutable: `extra/frozen_flags.sh`,
+run by root's cron, sets the system-immutable attribute on every frozen path, recursively
+(FreeBSD `chflags -R schg`, Linux `chattr -R +i`), and clears it when a dataset is no longer frozen.
+Only root can set or clear it - not the web server's user, whatever runs as it.
+
+- **What is frozen** comes from Nextcloud: `occ files_picocms:frozen-paths` prints the real paths, one
+  per line (home storages only).
+- **Install** (as root): `install -m 755 extra/frozen_flags.sh /usr/local/sbin/`, and the cron lines of
+  `extra/frozen_flags.cron` in `/etc/cron.d/frozen_flags` (every 5 minutes, plus a nightly `--full`
+  run that repairs attributes cleared by hand). Paths and the web server's user default per system;
+  override in `/usr/local/etc/frozen_flags.conf` (`WEBROOT`, `WWW_USER`, `PHP`, `STATE`).
+- **Window:** a newly frozen dataset is unprotected on disk for up to 5 minutes.
+- **Check:** FreeBSD `find <path> ! -flags +schg` prints nothing; Linux `lsattr -R <path>` shows `i`.
+- **Side effect:** nobody but root can change or delete a frozen dataset on disk; deleting its owner's
+  account fails on it until the attribute is cleared.
+- Needs a file system with an immutable attribute (FreeBSD UFS/ZFS; Linux ext4, XFS, ZFS) - not NFS.
+  Inside containers, setting it needs the `LINUX_IMMUTABLE` capability.
+
 ## Deployment settings (`config.php`)
 
 All optional; unset, the app behaves like a plain app-store install.
