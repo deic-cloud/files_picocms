@@ -374,7 +374,14 @@ class Pico
 		$this->configDir = $this->getAbsolutePath($configDir);
 		$this->pluginsDir = $this->getAbsolutePath($pluginsDir);
 		$this->themesDir = $this->getAbsolutePath($themesDir);
-		$this->ocMasterUrl = rtrim((string)\OC::$server->get(\OCP\IConfig::class)->getSystemValue('files_sharding_master_url', ''), '/');
+		// %master_url% / oc_master_url: the address shown on pages. files_picocms.public_master_url overrides
+		// files_sharding_master_url here only (e.g. the service's public name while the master runs under its
+		// own host name); the servers' own calls keep using files_sharding_master_url.
+		$cfg = \OC::$server->get(\OCP\IConfig::class);
+		$this->ocMasterUrl = rtrim((string)$cfg->getSystemValue('files_picocms.public_master_url', ''), '/');
+		if ($this->ocMasterUrl === '') {
+			$this->ocMasterUrl = rtrim((string)$cfg->getSystemValue('files_sharding_master_url', ''), '/');
+		}
 		if (empty($this->ocMasterUrl)) {
 			$scheme = \OC::$server->get(\OCP\IRequest::class)->getServerProtocol();
 			$this->ocMasterUrl = $scheme . '://' . $_SERVER['HTTP_HOST'];

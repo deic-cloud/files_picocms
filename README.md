@@ -226,6 +226,7 @@ All optional; unset, the app behaves like a plain app-store install.
 | `files_picocms.repository_sites` | Site names whose top-left backlink points at the frontpage site rather than the site itself (the public-data catalog sites) |
 | `files_picocms.footer_html` | Shared footer line (HTML) rendered by every theme with a footer |
 | `files_picocms.favicon` | Shared favicon for sites that set none (absolute or root-relative; default: the frontpage theme's `favicon.svg`) |
+| `files_picocms.public_master_url` | Address that `%master_url%` (and the themes' `oc_master_url`) resolve to, e.g. the service's public name; unset, `files_sharding_master_url` is used. Only what pages show - server-to-server calls keep `files_sharding_master_url` |
 | `files_picocms.help_docs_url` | Own documentation URL; makes the stock `/settings/help` page lead with it (see `HelpPageScriptListener`) |
 | `files_picocms.hide_dev_notice` | `true` hides the stock "Reasons to use Nextcloud in your organization" block and social buttons at the bottom of Settings → Personal info (CSS only, no core change) |
 
