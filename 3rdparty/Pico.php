@@ -1612,7 +1612,29 @@ class Pico
 			throw new LogicException("Unable to parse file contents: Parsedown instance wasn't registered yet");
 		}
 
-		return $this->parsedown->text($content);
+		return self::expandSelfClosingCustomTags($this->parsedown->text($content));
+	}
+
+	/**
+	 * Browsers ignore the "/" of a self-closing tag unless the element is void (br, img, ...): a custom
+	 * <startcolumns /> OPENS an element that swallows the rest of the page as its children. Sites from the
+	 * old service rely on such marker tags (their theme JS moves the content between <startcolumns /> and
+	 * <endcolumns /> and then removes the markers - which then removed the whole content). The old service's
+	 * TableOfContents plugin re-serialised every page with DOMDocument, closing them as a side effect; this
+	 * does the same, without the DOM round trip: <foo .../> -> <foo ...></foo> for non-void tags only.
+	 */
+	public static function expandSelfClosingCustomTags($html)
+	{
+		static $void = array('area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'link', 'meta',
+			'param', 'source', 'track', 'wbr',
+			// SVG/MathML children are parsed as XML in HTML5 - self-closing is valid there
+			'path', 'circle', 'rect', 'line', 'polyline', 'polygon', 'ellipse', 'use', 'stop', 'mi', 'mo', 'mn');
+		return preg_replace_callback('#<([a-zA-Z][a-zA-Z0-9-]*)(\s[^<>]*?)?\s*/>#', function ($m) use ($void) {
+			if (in_array(strtolower($m[1]), $void, true)) {
+				return $m[0];
+			}
+			return '<' . $m[1] . (isset($m[2]) ? rtrim($m[2]) : '') . '></' . $m[1] . '>';
+		}, (string)$html);
 	}
 
 	/**
