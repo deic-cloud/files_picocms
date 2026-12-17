@@ -37,7 +37,7 @@
                   <input type="search" id="search_input" name="q" placeholder="Search" />
                   <!--<input type="submit" id="search_submit" value="Search" />-->
               </form>
-              <script type="text/javascript">
+              <script nonce="{{ csp_nonce }}" type="text/javascript">
                       // Intercept form submit and go to the search results page directly, avoiding a redirect
                       document.getElementById('search_form').addEventListener('submit', function (e) {
                               var search_terms = document.getElementById('search_input').value;

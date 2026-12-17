@@ -253,14 +253,16 @@ $sdCsp = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self
 // .html/.svg files in the site folder alike - get no scripts and no plugins; the built-in
 // themes then lose in-place editing, search and the generated table of contents, but
 // render as before.
-$sdTrusted = $config->getSystemValue('files_picocms.trusted_owners', null);
+$sdTrusted = $config->getSystemValue('files_picocms.trusted_owners', []);
 if (is_string($sdTrusted)) {
 	$sdTrusted = array_filter(array_map('trim', explode(',', $sdTrusted)));
 }
-if (is_array($sdTrusted) && !in_array($uid, $sdTrusted, true)) {
+$sdTrustedSite = is_array($sdTrusted) && in_array($uid, $sdTrusted, true);
+if (!$sdTrustedSite) {
+	// Raw files and early answers (theme/MathJax files, images, .html/.svg in the site
+	// folder): no scripts at all. Rendered pages get a nonce-based policy below.
 	$sdCsp = preg_replace("/script-src [^;]*;/", "script-src 'none';", $sdCsp);
-	$sdCsp .= "; object-src 'none'";
-	$GLOBALS['SD_SCRIPTS_ALLOWED'] = false;
+	$sdCsp .= "; object-src 'none'; base-uri 'self'";
 }
 header('Content-Security-Policy: ' . $sdCsp);
 
@@ -278,8 +280,11 @@ if (is_dir($siteFsPath . '/content') && is_file($siteFsPath . '/content/index.md
 // ── Serve theme files early (always public, even for private sites) ──────────
 
 if (str_starts_with($sitePath, 'themes/')) {
-	$themeFile = $siteFsPath . '/' . $sitePath;
-	if (!file_exists($themeFile)) {
+	// Untrusted sites use the built-in themes only: never a file from the site folder.
+	$themeFile = $sdTrustedSite ? $siteFsPath . '/' . $sitePath : '';
+	if (strpos($sitePath, '..') !== false) {
+		$themeFile = '/nonexistent';
+	} elseif ($themeFile === '' || !file_exists($themeFile)) {
 		$themeFile = $appDir . '/' . $sitePath;
 	}
 	$ext = strtolower(pathinfo($sitePath, PATHINFO_EXTENSION));
@@ -374,7 +379,7 @@ if ($access === 'private') {
 
 // ── Determine themes directory ────────────────────────────────────────────────
 
-$hasThemes = is_dir($siteFsPath . '/themes');
+$hasThemes = $sdTrustedSite && is_dir($siteFsPath . '/themes');
 $themesDir = $hasThemes ? $siteFsPath . '/themes/' : $appDir . '/themes/';
 
 // ── Handle raw asset requests (themes, images, CSS, JS, etc.) ────────────────
@@ -1006,6 +1011,10 @@ if ($currentUid === '' && empty($_COOKIE['files_sharding_sso_tried'])
 }
 
 $pico->loginToEditUrl = ''; // no longer needed; kept for theme compatibility
+if (!$sdTrustedSite) {
+	// Built-in themes, loaded from the app's own address (scripts are allowed only from there).
+	$picoConfig['themes_url'] = $sdNcRoot . \OCP\Server::get(\OCP\App\IAppManager::class)->getAppWebPath('files_picocms') . '/themes';
+}
 $pico->setConfig($picoConfig);
 
 // Image and media classes (.tiny/.small/.medium/.large-image, .modal-image) are
@@ -1015,6 +1024,22 @@ $sdAppWeb = $sdNcRoot . \OCP\Server::get(\OCP\App\IAppManager::class)->getAppWeb
 $sdAssetV = substr(md5((string)\OCP\Server::get(\OCP\App\IAppManager::class)->getAppVersion('files_picocms')), 0, 8);
 $sdImagesHead = '<link rel="stylesheet" href="' . htmlspecialchars($sdAppWeb, ENT_QUOTES) . '/css/site-images.css?v=' . $sdAssetV . '">';
 $sdImagesTail = '<script src="' . htmlspecialchars($sdAppWeb, ENT_QUOTES) . '/js/site-images.js?v=' . $sdAssetV . '" defer></script>';
+
+if (!$sdTrustedSite) {
+	// Untrusted site: scripts only from the app's own folder (served by the web server
+	// itself, not overridable from a site) and from the app's MathJax copy, plus the
+	// built-in templates' inline scripts, which carry this response's random nonce. A
+	// script in the page content cannot know the nonce. No 'strict-dynamic' (a trusted
+	// script cannot pass its rights on), no 'unsafe-eval', no caching of the page (the
+	// nonce must not be reused).
+	$sdNonce = base64_encode(random_bytes(18));
+	$pico->sdCspNonce = $sdNonce;
+	$pico->sdAllowedThemes = array_values(array_filter(scandir($appDir . '/themes'), static fn ($t) => $t[0] !== '.' && is_dir($appDir . '/themes/' . $t)));
+	$sdAppUrl = $sdAppWeb . '/';
+	$sdPageCsp = preg_replace("/script-src [^;]*;/", "script-src " . $sdAppUrl . " " . rtrim($baseUrl, '/') . "/mathjax/ 'nonce-" . $sdNonce . "';", $sdCsp);
+	header('Content-Security-Policy: ' . $sdPageCsp);
+	header('Cache-Control: no-store');
+}
 
 try {
 	$sdHtml = $pico->run();

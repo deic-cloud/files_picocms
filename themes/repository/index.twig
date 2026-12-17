@@ -10,7 +10,7 @@
 	{% if ds.description %}<meta name="description" content="{{ ds.description|mdplain|striptags|slice(0, 300)|e('html') }}">{% endif %}
 	{% if ds.unlisted|default(false) %}<meta name="robots" content="noindex">{% endif %}
 	<link rel="canonical" href="{{ ds.landing_url }}" />
-	<script type="application/ld+json">{{ ds.jsonld|raw }}</script>
+	<script nonce="{{ csp_nonce }}" type="application/ld+json">{{ ds.jsonld|raw }}</script>
 	{% else %}
 	<title>{{ meta.title ? brand ~ ' — ' ~ meta.title : brand }}</title>
 	{% if meta.description %}<meta name="description" content="{{ meta.description|striptags }}">{% endif %}
@@ -217,9 +217,9 @@
 				<button type="button" id="dsBibtex">Download BibTeX</button>
 			</div>
 		</div>
-		<script type="application/json" id="dsCiteData">{{ ds.cite_json|raw }}</script>
+		<script nonce="{{ csp_nonce }}" type="application/json" id="dsCiteData">{{ ds.cite_json|raw }}</script>
 	</section>
-	<script>
+	<script nonce="{{ csp_nonce }}">
 	(function () {
 		// Citation in the common styles, from the record's structured data.
 		var d = {}
@@ -444,7 +444,7 @@
 	</div>
 </footer>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 (function () {
 	'use strict'
 	var active = null
@@ -590,7 +590,7 @@
 })()
 </script>
 
-<script>
+<script nonce="{{ csp_nonce }}">
 // "View this notebook": open the rendered notebook in a preview over the record page.
 // Closing (X, Esc, a click outside, or the browser's Back) returns to the record.
 (function () {

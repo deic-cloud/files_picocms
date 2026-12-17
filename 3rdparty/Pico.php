@@ -293,6 +293,10 @@ class Pico
 	 * @var string
 	 */
 	public $ocViewerEmail = '';
+	/** Untrusted sites (files_picocms.trusted_owners): the built-in theme names they may use, else null. */
+	public $sdAllowedThemes = null;
+	/** This response's CSP nonce for the built-in templates' inline scripts ('' = none needed). */
+	public $sdCspNonce = '';
 	public $ocViewerOrcid = '';
 	public $ocViewerName  = '';
 
@@ -686,6 +690,11 @@ class Pico
 			if(!empty($this->pages['index']) && !empty($this->pages['index']['meta']) && !empty($this->pages['index']['meta']['theme'])){
 				$this->meta['theme'] = $this->pages['index']['meta']['theme'];
 			}
+		}
+		// Untrusted sites use the built-in themes only (a page's own Theme: included).
+		if($this->sdAllowedThemes !== null && !in_array($this->meta['theme'], $this->sdAllowedThemes, true)){
+			$fallback = $this->getConfig('theme');
+			$this->meta['theme'] = in_array($fallback, $this->sdAllowedThemes, true) ? $fallback : 'default';
 		}
 		// Likewise the favicon: declared once in index.md's header (Favicon: …),
 		// it applies to every page of the site unless a page sets its own.
@@ -2237,6 +2246,8 @@ class Pico
 			'oc_group' => $this->getConfig('group'),
 			'oc_owner' => $this->ocOwner,
 			'oc_master_url' => $this->ocMasterUrl,
+			// Inline <script> in the built-in templates carry nonce="{{ csp_nonce }}" (untrusted sites' policy).
+			'csp_nonce' => $this->sdCspNonce,
 			'oc_support_email' => $this->ocSupportEmail,
 			'oc_user_home_url' => $this->ocUserHomeUrl,
 			// Themes build NC URLs (avatars) from this — was undefined before, so the
