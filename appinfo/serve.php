@@ -244,7 +244,25 @@ if ($ownFiles === false || $realSite === false || !is_dir($realSite)
 // writes from the blog JS can reach the user's home silo.
 // All theme assets (CSS, JS, fonts) are bundled locally — no CDN allowances.
 $cspHost = parse_url($scheme . '://' . $_SERVER['HTTP_HOST'], PHP_URL_HOST) ?: $_SERVER['HTTP_HOST'];
-header("Content-Security-Policy: default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://{$cspHost}:*; frame-ancestors 'self'");
+$sdCsp = "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' https://{$cspHost}:*; frame-ancestors 'self'";
+// Sites are served on the same origin as Nextcloud: a site's JavaScript could act as a
+// logged-in visitor (send requests with their session - the cookies themselves are
+// HttpOnly). So only the sites of trusted owners may run scripts: system value
+// files_picocms.trusted_owners (list of user IDs, or a comma-separated string). Unset =
+// everyone trusted (the behaviour before). Everyone else's pages - Pico pages and raw
+// .html/.svg files in the site folder alike - get no scripts and no plugins; the built-in
+// themes then lose in-place editing, search and the generated table of contents, but
+// render as before.
+$sdTrusted = $config->getSystemValue('files_picocms.trusted_owners', null);
+if (is_string($sdTrusted)) {
+	$sdTrusted = array_filter(array_map('trim', explode(',', $sdTrusted)));
+}
+if (is_array($sdTrusted) && !in_array($uid, $sdTrusted, true)) {
+	$sdCsp = preg_replace("/script-src [^;]*;/", "script-src 'none';", $sdCsp);
+	$sdCsp .= "; object-src 'none'";
+	$GLOBALS['SD_SCRIPTS_ALLOWED'] = false;
+}
+header('Content-Security-Policy: ' . $sdCsp);
 
 // ── Determine content directory ───────────────────────────────────────────────
 
