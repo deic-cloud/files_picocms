@@ -1582,7 +1582,9 @@ class Pico
 		}
 		$content = str_replace('%url%', rawurlencode($this->requestUrl), $content);
 		if(!empty($this->ocMasterUrl)){
-			$content = str_replace('%master_url%', $this->ocMasterUrl, $content);
+			// As on the old service, %master_url% ends with '/' (content is written as %master_url%shared/...);
+			// '%master_url%/...' is accepted too, without a double slash.
+			$content = str_replace(['%master_url%/', '%master_url%'], $this->ocMasterUrl . '/', $content);
 			$loginUrl = $this->getConfig('login_url') ?: ($this->ocMasterUrl . '/index.php/login');
 			$content  = str_replace('%login_url%', $loginUrl, $content);
 			$origPath = $this->getConfig('original_path') ?? '';
