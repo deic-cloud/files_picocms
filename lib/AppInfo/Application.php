@@ -87,6 +87,15 @@ class Application extends App implements IBootstrap {
 			if ($pathInfo !== '' && $pathInfo !== '/') {
 				return;
 			}
+			// The old service's login link, still on many sites' 403 pages:
+			// /?redirect_url=/sites/... - log in (if needed) and go back there. Handled
+			// by the front-page controller, logged in or not, on any node.
+			if (($_GET['redirect_url'] ?? '') !== '') {
+				/** @var \OCP\IURLGenerator $urlGenerator */
+				$urlGenerator = $server->get(\OCP\IURLGenerator::class);
+				header('Location: ' . $urlGenerator->linkToRouteAbsolute('files_picocms.frontpage.index', ['redirect_url' => (string)$_GET['redirect_url']]));
+				exit;
+			}
 			if ($userSession->isLoggedIn()) {
 				return;
 			}

@@ -41,7 +41,21 @@ class FrontpageController extends Controller {
 
 	#[PublicPage]
 	#[NoCSRFRequired]
-	public function index(): Response {
+	public function index(string $redirect_url = ''): Response {
+		// The old service's login link (/?redirect_url=<path>, on sites' 403 pages):
+		// a logged-in visitor goes straight there, anyone else logs in first and then
+		// comes back through go(). Local paths only.
+		if ($redirect_url !== '') {
+			$to = '/' . ltrim(rawurldecode($redirect_url), '/');
+			if (str_contains($to, '\\') || str_contains($to, "\n") || str_contains($to, "\r")) {
+				$to = '/';
+			}
+			if ($this->userSession->isLoggedIn()) {
+				return $this->go($to);
+			}
+			$go = $this->urlGenerator->linkToRoute('files_picocms.frontpage.go', ['to' => $to]);
+			return new RedirectResponse($this->urlGenerator->linkToRoute('core.login.showLoginForm', ['redirect_url' => $go]));
+		}
 		if ($this->userSession->isLoggedIn()) {
 			// Logged in → their default page (Files).
 			return new RedirectResponse($this->urlGenerator->linkToDefaultPageUrl());
